@@ -46,16 +46,28 @@ RUNS = "runs"
 _SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
-class Spool:
-    """One run's reports on disk."""
+class SpoolFull(ConfigurationError):
+    """A file was not kept: the run's waiting files already fill ``VISIN_SPOOL_MAX_BYTES``."""
 
-    def __init__(self, directory: Path | str, training_uuid: str):
+
+class Spool:
+    """One run's reports on disk.
+
+    ``max_bytes`` bounds the files a run keeps while they wait to be sent (0: no bound). Reports themselves
+    are never refused, only the copies of images and checkpoints: a run that keeps going offline for days
+    must not fill the disk its training writes to. The first refusal is logged; :attr:`skipped` counts them.
+    """
+
+    def __init__(self, directory: Path | str, training_uuid: str, *, max_bytes: int = 0):
         if not training_uuid or not _SAFE_NAME.match(training_uuid):
             raise ConfigurationError(f"cannot keep reports for a run named {training_uuid!r} on disk")
         self.training_uuid = training_uuid
         self.root = Path(directory) / RUNS
         self.path = self.root / f"{training_uuid}.jsonl"
         self.files = self.root / f"{training_uuid}.files"
+        self.max_bytes = max_bytes
+        self.skipped = 0
+        self._staged_bytes: int | None = None
         self._lock = threading.Lock()
 
     def append(self, op: Mapping[str, Any]) -> None:
@@ -83,6 +95,7 @@ class Spool:
         time a queued upload runs, the original may already hold the next
         epoch's image. Returns the copy's name inside ``files``.
         """
+        self._make_room(os.path.getsize(source))
         self.files.mkdir(parents=True, exist_ok=True)
         name = f"{uuidlib.uuid4().hex[:12]}-{os.path.basename(source)}"
         shutil.copyfile(source, self.files / name)
@@ -93,10 +106,40 @@ class Spool:
 
         For an image that exists only in memory. Returns the file's name inside ``files``.
         """
+        self._make_room(len(data))
         self.files.mkdir(parents=True, exist_ok=True)
         name = f"{uuidlib.uuid4().hex[:12]}-{os.path.basename(filename)}"
         (self.files / name).write_bytes(data)
         return name
+
+    def _make_room(self, size: int) -> None:
+        """Count ``size`` against ``max_bytes``, or raise SpoolFull.
+
+        The total is counted once and then kept as files are added. Sent files are deleted elsewhere, so
+        the kept total only overstates; it is counted again from disk before anything is refused.
+        """
+        if not self.max_bytes:
+            return
+        with self._lock:
+            if self._staged_bytes is None or self._staged_bytes + size > self.max_bytes:
+                self._staged_bytes = self._bytes_on_disk()
+            if self._staged_bytes + size > self.max_bytes:
+                self.skipped += 1
+                if self.skipped == 1:
+                    logger.warning(
+                        "visin: run %s already keeps %d MB of files waiting to be sent, the most "
+                        "VISIN_SPOOL_MAX_BYTES allows; later images and checkpoints are not kept until "
+                        "some are sent",
+                        self.training_uuid,
+                        self._staged_bytes // 1024**2,
+                    )
+                raise SpoolFull(f"not kept: {self.training_uuid}'s waiting files fill VISIN_SPOOL_MAX_BYTES")
+            self._staged_bytes += size
+
+    def _bytes_on_disk(self) -> int:
+        if not self.files.is_dir():
+            return 0
+        return sum(entry.stat().st_size for entry in os.scandir(self.files) if entry.is_file())
 
     def batches(self) -> list[Path]:
         """Claimed batches left by an earlier, interrupted sync, oldest first."""

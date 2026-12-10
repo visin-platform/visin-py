@@ -4,7 +4,7 @@ import pytest
 from fakes import FakeResponse, ok, refused
 
 from visin._internal.reports import DeliveryContext
-from visin._internal.spool import Spool, pending_runs, sync_spool
+from visin._internal.spool import Spool, SpoolFull, pending_runs, sync_spool
 from visin.errors import ConfigurationError, TransportError
 
 
@@ -52,6 +52,25 @@ def test_stage_copies_the_file_so_the_original_may_change(spool, tmp_path):
     source.write_bytes(b"two")
     assert (spool.files / name).read_bytes() == b"one"
     assert name.endswith("-frame.png")
+
+
+def test_files_past_the_size_limit_are_refused_and_room_freed_by_sending_is_found(tmp_path):
+    spool = Spool(tmp_path, "run-1", max_bytes=10)
+    first = spool.stage_bytes(b"123456", "a.png")
+    with pytest.raises(SpoolFull):
+        spool.stage_bytes(b"123456", "b.png")
+    assert spool.skipped == 1
+    (spool.files / first).unlink()
+    spool.stage_bytes(b"123456", "c.png")
+    spool.append(epoch(1))
+    assert spool.count() == 1
+
+
+def test_no_size_limit_keeps_everything(tmp_path):
+    spool = Spool(tmp_path, "run-1", max_bytes=0)
+    for name in ("a.png", "b.png", "c.png"):
+        spool.stage_bytes(b"x" * 1000, name)
+    assert spool.skipped == 0
 
 
 def test_pending_runs_lists_runs_oldest_first(tmp_path):

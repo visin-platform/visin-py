@@ -283,6 +283,13 @@ class Delivery:
     def summarise(self, status: str, flushed: bool) -> None:
         """Log how the run ended: all sent, or what is waiting, failed or dropped."""
         waiting = self.spool.count() if self.spool else 0
+        if self.spool and self.spool.skipped:
+            logger.warning(
+                "visin: run %s: %d images or checkpoints were not kept, because the files waiting to be sent "
+                "filled VISIN_SPOOL_MAX_BYTES",
+                self.training_uuid,
+                self.spool.skipped,
+            )
         if self.mode == "offline":
             logger.warning(
                 "visin: run %s %s offline; %d reports kept in %s. Send them with `visin sync`.",

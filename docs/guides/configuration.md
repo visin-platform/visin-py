@@ -12,8 +12,9 @@ Every setting can come from the environment, which keeps tokens out of code, or 
 | `VISIN_MODE` | `mode=` | `online` (the default), `offline` or `disabled`. |
 | `VISIN_PROVENANCE` | `init(provenance=)` | `0` stops a run recording what it was started from: the git commit and branch (and whether the tree was dirty), the command line with credentials redacted, the installed packages and the machine. On by default. |
 | `VISIN_DIR` | `directory=` | Where reports wait when they cannot be sent. Default `~/.visin`. |
+| `VISIN_SPOOL_MAX_BYTES` | | The most a run keeps on disk in images and checkpoints waiting to be sent. Default 5 GiB (`5368709120`); `0` for no limit. Past it, new files are not kept (one warning, and a count when the run ends); epochs and test results always are. |
 | `VISIN_VERIFY_SSL` | | `0` turns off TLS verification, for a self-signed development server only. |
-| `VISIN_DATASET_URL` | `Datasets(url=)` | The dataset service's address, such as `https://dataset-api.visin.eu`. Datasets are served apart from runs, so downloading needs this as well as `VISIN_URL`. |
+| `VISIN_DATASET_URL` | `Datasets(url=)` | The dataset service's address, such as `https://dataset-api.visin.eu`. Unset, the server at `VISIN_URL` is asked where its dataset service is. |
 | `VISIN_APP_URL` | | The web app's address, so `run.url` and `visin runs --json` can link to a run. Known for the hosted Visin (`https://app.visin.eu`); set it for your own deployment. |
 | `VISIN_DATA_DIR` | `Datasets(directory=)` | Where downloaded datasets go. Default `~/.cache/visin/datasets` (`$XDG_CACHE_HOME/visin/datasets`). |
 

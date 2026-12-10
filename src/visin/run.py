@@ -24,7 +24,7 @@ from ._internal.payloads import benchmark_payload, model_payload, run_payload, u
 from ._internal.process import ProcessHooks, rank
 from ._internal.reports import discard_staged, fetch_model_card
 from ._internal.serialize import to_jsonable
-from ._internal.spool import Spool
+from ._internal.spool import Spool, SpoolFull
 from ._internal.transport import HttpClient, file_sha256, worth_retrying_later
 from .errors import ConfigurationError, VisinError
 
@@ -305,7 +305,7 @@ class Run:
         mark_status: bool = True,
     ) -> Run:
         try:
-            spool: Spool | None = Spool(settings.directory, training_uuid)
+            spool: Spool | None = Spool(settings.directory, training_uuid, max_bytes=settings.spool_max_bytes)
         except ConfigurationError:
             if settings.effective_mode == "offline":
                 raise
@@ -1065,8 +1065,16 @@ class Run:
         self.finish(status="failed" if crashed else "completed", timeout=15.0)
 
     def _handle(self, exc: BaseException, action: str) -> None:
+        """Log a report that could not be made, or raise it under ``strict=True``.
+
+        A file the spool had no room for is logged at debug level only: the spool warned once when it
+        filled, and ``finish`` counts the rest.
+        """
         if self._strict:
             raise exc
+        if isinstance(exc, SpoolFull):
+            logger.debug("visin: could not %s: %s", action, exc)
+            return
         logger.warning("visin: could not %s: %s", action, exc)
 
     # ---------------------------------------------------------------- context manager

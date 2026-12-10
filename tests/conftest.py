@@ -28,6 +28,7 @@ def isolated(monkeypatch, tmp_path):
     hooks = FakeAtexit()
     monkeypatch.setattr(visin.run, "atexit", hooks)
     monkeypatch.setattr("visin._internal.delivery.CATCH_UP_INTERVAL", 0.0)
+    monkeypatch.setattr("visin._internal.connect._dataset_urls", {})
     monkeypatch.setattr(visin.run, "_current", [])
     return hooks
 

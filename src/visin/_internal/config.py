@@ -17,6 +17,9 @@ An empty variable counts as unset, so a Compose file's
 ``VISIN_URL: ${VISIN_URL}`` with nothing exported does not hide the config
 file. An argument beats all of these. ``Settings.sources`` says where each
 value came from, for ``visin check``.
+
+``VISIN_SPOOL_MAX_BYTES`` bounds the images and checkpoints one run keeps on
+disk while they wait to be sent: 5 GiB unless set, and ``0`` for no limit.
 """
 
 from __future__ import annotations
@@ -46,12 +49,14 @@ ENV_PROVENANCE = "VISIN_PROVENANCE"
 ENV_DATASET_URL = ("VISIN_DATASET_URL",)
 ENV_APP_URL = ("VISIN_APP_URL",)
 ENV_DATA_DIR = "VISIN_DATA_DIR"
+ENV_SPOOL_MAX_BYTES = "VISIN_SPOOL_MAX_BYTES"
 ENV_ENV_FILE = "VISIN_ENV_FILE"
 ENV_CONFIG = "VISIN_CONFIG"
 
 logger = logging.getLogger("visin")
 
 MODES = ("online", "offline", "disabled")
+DEFAULT_SPOOL_MAX_BYTES = 5 * 1024**3
 
 
 def config_path() -> Path:
@@ -174,6 +179,19 @@ def _flag(source: _Source, name: str, default: bool) -> bool:
     return raw.strip().lower() not in {"0", "false", "no", "off"}
 
 
+def _size(source: _Source, name: str, default: int) -> int:
+    raw = source.get(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        value = int(raw.strip())
+    except ValueError:
+        raise ConfigurationError(f"{name}={raw!r}; expected a number of bytes (0 for no limit)") from None
+    if value < 0:
+        raise ConfigurationError(f"{name}={raw!r}; expected a number of bytes (0 for no limit)")
+    return value
+
+
 def default_directory() -> Path:
     """Where reports wait when they cannot be sent: ``~/.visin``.
 
@@ -213,6 +231,7 @@ class Settings:
     dataset_url: str | None = None
     data_directory: Path = field(default_factory=default_data_directory)
     app_url: str | None = None
+    spool_max_bytes: int = DEFAULT_SPOOL_MAX_BYTES
     sources: Mapping[str, str] = field(default_factory=dict, compare=False)
 
     def run_link(self, training_id: str | None) -> str | None:
@@ -258,6 +277,7 @@ def read_settings(**overrides: Any) -> Settings:
         dataset_url=_first(source, ENV_DATASET_URL),
         app_url=_first(source, ENV_APP_URL),
         data_directory=Path(data_directory).expanduser() if data_directory else default_data_directory(),
+        spool_max_bytes=_size(source, ENV_SPOOL_MAX_BYTES, DEFAULT_SPOOL_MAX_BYTES),
     )
     given = {key: value for key, value in overrides.items() if value is not None}
     for key in ("directory", "data_directory"):

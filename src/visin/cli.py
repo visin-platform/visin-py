@@ -45,6 +45,7 @@ from ._internal.config import (
     read_settings,
     write_config,
 )
+from ._internal.connect import discover
 from ._internal.providers import HUB
 from ._internal.spool import Spool, pending_runs
 from ._internal.transport import HttpClient
@@ -66,14 +67,6 @@ def _credential_kind(token: str | None) -> str:
     if token.count(".") == 2:
         return "JWT"
     return "unrecognised token"
-
-
-def _discover(client: HttpClient) -> dict[str, Any]:
-    """What the server says about itself and the credential it was sent: ``{}`` when it cannot say."""
-    try:
-        return dict(client.request("GET", "/.well-known/visin") or {})
-    except VisinError:
-        return {}
 
 
 def _describe_credential(credential: Mapping[str, Any]) -> str:
@@ -249,7 +242,7 @@ def _check(client: HttpClient, token: str | None, project: str | None, write: bo
     except VisinError as exc:
         out.fail(str(exc))
         return 1
-    credential = _discover(client).get("credential") or {}
+    credential = discover(client).get("credential") or {}
     described = _describe_credential(credential) if credential else _credential_kind(token)
     out.ok(f"the {described} is accepted")
     if credential and "vision:write" not in (credential.get("scopes") or ["vision:write"]):
@@ -340,15 +333,21 @@ def cmd_login(args: argparse.Namespace) -> int:
         return 1
     interactive = sys.stdin.isatty()
     url = args.url or (_ask("Visin API address", current.url or HOSTED_URL) if interactive else None)
-    url = (url or current.url or HOSTED_URL).strip().rstrip("/")
-    if "://" not in url:
-        url = "https://" + url
+    url = (url or current.url or "").strip().rstrip("/")
     token = args.token or (
         getpass.getpass("Token (a pipeline key or API key): ").strip() if interactive else ""
     )
     if not token:
         print("visin login: pass --token, or run it in a terminal to be asked", file=sys.stderr)
         return 1
+    if not url:
+        print(
+            "visin login: pass --url with your Visin API address, or run it in a terminal to be asked",
+            file=sys.stderr,
+        )
+        return 1
+    if "://" not in url:
+        url = "https://" + url
     found: dict[str, Any] = {}
     if not args.no_check:
         out = _Printer()
@@ -357,7 +356,7 @@ def cmd_login(args: argparse.Namespace) -> int:
             if _check(client, token, args.project, False, out) != 0:
                 print("visin login: not saved, because the check failed (use --no-check to save anyway)")
                 return 1
-            found = _discover(client)
+            found = discover(client)
         finally:
             client.close()
     values = {"VISIN_URL": url, "VISIN_TOKEN": token}
@@ -1053,18 +1052,61 @@ def cmd_promote(args: argparse.Namespace) -> int:
     return 0
 
 
+COMMAND_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("reporting runs", ("check", "sync", "runs", "samples")),
+    ("datasets", ("datasets", "download", "push", "cache")),
+    ("models", ("models", "download-model")),
+    (
+        "suites and leaderboards",
+        (
+            "suites",
+            "evaluate",
+            "evaluations",
+            "leaderboard",
+            "diff",
+            "compare",
+            "publish",
+            "withdraw",
+            "promote",
+        ),
+    ),
+    ("this machine", ("login", "logout", "version")),
+)
+
+
+def _grouped_commands(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> str:
+    """The commands under their headings, for the top-level help; a command no group names is listed last."""
+    helps = {action.dest: action.help or "" for action in commands._choices_actions}
+    width = max(len(name) for name in helps) + 2
+    named = {name for _, names in COMMAND_GROUPS for name in names}
+    groups = [*COMMAND_GROUPS, ("other", tuple(name for name in helps if name not in named))]
+    lines = ["commands:"]
+    for title, names in groups:
+        if names:
+            lines.append(f"  {title}")
+            lines.extend(f"    {name.ljust(width)}{helps[name]}" for name in names)
+    return "\n".join(lines)
+
+
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="visin", description="Report training runs to Visin.")
+    parser = argparse.ArgumentParser(
+        prog="visin",
+        usage="visin [-h] [-v] [--version] command ...",
+        description="Report training runs to Visin.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     parser.add_argument("-v", "--verbose", action="store_true", help="log what the client does")
-    commands = parser.add_subparsers(dest="command", metavar="command")
-    commands.required = True
+    parser.add_argument("--version", action="version", version=f"visin {__version__}")
+    commands = parser.add_subparsers(dest="command", metavar="command", help=argparse.SUPPRESS)
 
     def server(sub: argparse.ArgumentParser) -> None:
         sub.add_argument("--url", help="the Visin API address (default: VISIN_URL)")
         sub.add_argument("--token", help="the credential (default: VISIN_TOKEN)")
 
     login = commands.add_parser("login", help="save the address and token for this machine")
-    login.add_argument("--url", help="the Visin API address (asked for in a terminal)")
+    login.add_argument(
+        "--url", help="the Visin API address (asked for in a terminal; required outside one unless saved)"
+    )
     login.add_argument("--token", help="the credential (asked for in a terminal, without echo)")
     login.add_argument("--project", help="the project runs go to; saved as VISIN_PROJECT")
     login.add_argument("--no-check", action="store_true", help="save without contacting Visin")
@@ -1147,7 +1189,10 @@ def build_parser() -> argparse.ArgumentParser:
     fetch_model.set_defaults(handler=cmd_download_model)
 
     def dataset_server(sub: argparse.ArgumentParser) -> None:
-        sub.add_argument("--url", help="the Visin dataset service (default: VISIN_DATASET_URL)")
+        sub.add_argument(
+            "--url",
+            help="the Visin dataset service (default: VISIN_DATASET_URL, else the one VISIN_URL names)",
+        )
         sub.add_argument("--token", help="the credential, for private datasets (default: VISIN_TOKEN)")
 
     datasets = commands.add_parser("datasets", help="list the datasets on Visin")
@@ -1334,11 +1379,16 @@ def build_parser() -> argparse.ArgumentParser:
 
     version = commands.add_parser("version", help="print the version")
     version.set_defaults(handler=cmd_version)
+    parser.epilog = _grouped_commands(commands)
     return parser
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.command is None:
+        parser.print_help(sys.stderr)
+        return 2
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.WARNING, format="%(message)s")
     try:
         return int(args.handler(args))

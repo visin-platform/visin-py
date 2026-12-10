@@ -8,6 +8,7 @@ import requests
 from fakes import BASE, FakeStream, ok, refused
 
 from visin import Datasets
+from visin._internal.config import HOSTED_DATASET_URL, HOSTED_URL
 from visin.cli import main
 from visin.datasets import MARKER
 from visin.errors import ConfigurationError, TransportError, VisinError
@@ -49,6 +50,65 @@ def datasets(monkeypatch, client, session, uploads, tmp_path):
 def test_a_dataset_service_address_is_needed():
     with pytest.raises(ConfigurationError, match=r"VISIN_DATASET_URL.*dataset-api\.visin\.eu"):
         Datasets()
+
+
+def test_only_visin_url_is_needed_when_the_server_names_its_dataset_service(server, session, monkeypatch):
+    made = []
+    monkeypatch.setattr(
+        "visin.datasets.HttpClient", lambda url, *_args, **_kwargs: made.append(url) or server
+    )
+    session.route("GET", "/.well-known/visin", ok({"datasetApiUrl": "https://data.example.test/"}))
+    Datasets()
+    Datasets()
+    assert made == ["https://data.example.test", "https://data.example.test"]
+    assert session.paths("GET").count("/.well-known/visin") == 1
+
+
+def test_a_server_that_names_no_dataset_service_still_asks_for_the_address(server, session):
+    session.route("GET", "/.well-known/visin", ok({"appUrl": "https://app.example.test"}))
+    with pytest.raises(ConfigurationError, match="VISIN_DATASET_URL"):
+        Datasets()
+
+
+def test_the_dataset_service_is_asked_for_without_the_token_so_a_revoked_one_cannot_hide_it(
+    server, session, monkeypatch
+):
+    monkeypatch.setattr("visin.datasets.HttpClient", lambda *_args, **_kwargs: server)
+    session.route("GET", "/.well-known/visin", ok({"datasetApiUrl": "https://data.example.test"}))
+    Datasets()
+    assert session.calls[0]["headers"] == {"Authorization": None}
+
+
+def test_a_server_that_could_not_answer_is_asked_again(server, session, monkeypatch):
+    monkeypatch.setattr("visin.datasets.HttpClient", lambda *_args, **_kwargs: server)
+    session.route(
+        "GET",
+        "/.well-known/visin",
+        refused(404, "Not found"),
+        ok({"datasetApiUrl": "https://data.example.test"}),
+    )
+    with pytest.raises(ConfigurationError):
+        Datasets()
+    Datasets()
+    assert session.paths("GET").count("/.well-known/visin") == 2
+
+
+def test_the_hosted_visin_names_the_hosted_dataset_service_without_asking(server, session, monkeypatch):
+    monkeypatch.setenv("VISIN_URL", HOSTED_URL)
+    made = []
+    monkeypatch.setattr(
+        "visin.datasets.HttpClient", lambda url, *_args, **_kwargs: made.append(url) or server
+    )
+    Datasets()
+    assert made == [HOSTED_DATASET_URL]
+    assert session.calls == []
+
+
+def test_an_explicit_dataset_address_asks_the_server_nothing(server, session, monkeypatch):
+    monkeypatch.setenv("VISIN_DATASET_URL", "https://data.example.test")
+    monkeypatch.setattr("visin.datasets.HttpClient", lambda *_args, **_kwargs: server)
+    Datasets()
+    assert session.calls == []
 
 
 def test_datasets_are_listed(datasets, session):

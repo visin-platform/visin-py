@@ -96,8 +96,9 @@ what lets a colleague run it without an account.
 
 ## 6. Download a dataset
 
-Datasets come from their own service, so they need a second address. Public datasets download
-without a token; `VISIN_TOKEN` is sent when set, for private ones.
+Datasets come from their own service, at a second address. With `VISIN_URL` set, the client asks that
+Visin for it; without, set `VISIN_DATASET_URL`. Public datasets download without a token; `VISIN_TOKEN`
+is sent when set, for private ones.
 
 ```sh
 export VISIN_DATASET_URL=https://dataset-api.visin.eu

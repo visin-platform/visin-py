@@ -4,6 +4,7 @@ Installing the package puts a `visin` command on your path, and `python -m visin
 Every command reads `VISIN_URL` and `VISIN_TOKEN` (from the environment or the file `visin login`
 saved), and takes `--url` and `--token` to override them. `visin check` shows which of these each
 value came from.
+`visin --help` lists the commands by what they are for.
 
 ## visin login
 
@@ -22,7 +23,7 @@ The server tells it where its dataset service and web app are (`GET /api/.well-k
 
 | Option | |
 | --- | --- |
-| `--url URL`, `--token TOKEN` | Give them instead of being asked. Outside a terminal, `--token` is required. |
+| `--url URL`, `--token TOKEN` | Give them instead of being asked. Outside a terminal, `--token` is required, and so is `--url` unless an address is already saved: a script is never pointed at the hosted Visin by default. |
 | `--project P` | Also save `VISIN_PROJECT`. |
 | `--no-check` | Save without contacting Visin, for a machine with no route to it. |
 
@@ -284,6 +285,6 @@ dataset by name or id along with its ZIP and any partial download, and says how 
 
 ## visin version
 
-Prints the installed version.
+Prints the installed version; `visin --version` does the same.
 
 Add `-v` before any command (`visin -v sync`) to log each request.

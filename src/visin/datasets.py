@@ -1,8 +1,9 @@
 """Datasets on Visin: list them, and download one to disk once.
 
 Datasets are served by Visin's dataset service, at its own address:
-``VISIN_DATASET_URL`` (e.g. ``https://dataset-api.visin.eu``). Public datasets
-need no token; ``VISIN_TOKEN`` is sent when set, for the private ones it may read.
+``VISIN_DATASET_URL`` (e.g. ``https://dataset-api.visin.eu``). Unset, the server at
+``VISIN_URL`` is asked where its dataset service is. Public datasets need no token;
+``VISIN_TOKEN`` is sent when set, for the private ones it may read.
 
     from visin import Datasets
 
@@ -37,6 +38,7 @@ from urllib.parse import quote
 
 from ._internal import hub
 from ._internal.config import HOSTED_DATASET_URL, read_settings
+from ._internal.connect import dataset_url_of
 from ._internal.providers import HUB
 from ._internal.transport import HttpClient
 from .errors import ApiError, ConfigurationError, VisinError
@@ -67,12 +69,13 @@ class Datasets:
             dataset_url=url, token=token, data_directory=directory, verify_ssl=verify_ssl
         )
         if client is None:
-            if not settings.dataset_url:
+            dataset_url = dataset_url_of(settings)
+            if not dataset_url:
                 raise ConfigurationError(
-                    "no Visin dataset service: pass url= or set VISIN_DATASET_URL "
-                    f"(hosted Visin: {HOSTED_DATASET_URL})"
+                    "no Visin dataset service: pass url=, set VISIN_DATASET_URL, or set VISIN_URL to a Visin "
+                    f"that names its own (hosted Visin: {HOSTED_DATASET_URL})"
                 )
-            client = HttpClient(settings.dataset_url, settings.token, verify=settings.verify_ssl)
+            client = HttpClient(dataset_url, settings.token, verify=settings.verify_ssl)
         self._client = client
         self._anonymous_reads = False
         self.directory = settings.data_directory

@@ -2,7 +2,8 @@
 
 Visin keeps datasets as ZIP files, served by a dataset service at an address of its own. The hosted
 one is `https://dataset-api.visin.eu`. Point `VISIN_DATASET_URL` at it, list what is there, and
-download one. Public datasets need no account or token.
+download one. Public datasets need no account or token. With `VISIN_URL` set (or after `visin login`), the
+dataset address is not needed: the client asks that Visin where its dataset service is.
 
 ```bash
 export VISIN_DATASET_URL=https://dataset-api.visin.eu

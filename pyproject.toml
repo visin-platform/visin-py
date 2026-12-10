@@ -29,7 +29,7 @@ classifiers = [
   "Topic :: Scientific/Engineering :: Image Recognition",
   "Typing :: Typed",
 ]
-dependencies = ["requests>=2.25"]
+dependencies = ["requests>=2.32.4"]
 
 [project.optional-dependencies]
 # Better host and memory numbers for system_info() and system_metrics().
@@ -73,7 +73,7 @@ Homepage = "https://github.com/visin-platform/visin-py"
 Source = "https://github.com/visin-platform/visin-py"
 Issues = "https://github.com/visin-platform/visin-py/issues"
 Changelog = "https://github.com/visin-platform/visin-py/blob/main/CHANGELOG.md"
-Documentation = "https://github.com/visin-platform/visin-py#readme"
+Documentation = "https://visin-platform.github.io/visin-py/"
 
 [tool.hatch.version]
 path = "src/visin/_version.py"
@@ -155,7 +155,7 @@ omit = ["src/visin/__main__.py"]
 
 [tool.coverage.report]
 # Sits just below current coverage; raise it when you add coverage.
-fail_under = 93
+fail_under = 94
 show_missing = true
 skip_covered = true
 exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError", "pragma: no cover"]

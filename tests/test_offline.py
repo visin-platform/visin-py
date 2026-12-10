@@ -31,6 +31,31 @@ def test_an_offline_run_writes_everything_to_disk(offline, session):
     assert visin.pending(offline) == {run.training_uuid: 5}
 
 
+def test_an_offline_run_stops_keeping_images_at_the_size_limit_but_keeps_every_report(
+    offline, monkeypatch, caplog
+):
+    monkeypatch.setenv("VISIN_SPOOL_MAX_BYTES", "10")
+    frame = offline / "overlay.png"
+    frame.write_bytes(b"123456")
+    with caplog.at_level("WARNING", logger="visin"), visin.init("long offline run") as run:
+        for epoch in (1, 2, 3):
+            run.log_epoch(epoch, train={"loss": 1.0})
+            run.upload_visualization(epoch, frame, "overlay")
+    lines = (offline / "runs" / f"{run.training_uuid}.jsonl").read_text().splitlines()
+    kinds = [json.loads(line)["op"] for line in lines]
+    assert kinds.count("epoch") == 3
+    assert kinds.count("visualization") == 1
+    limit_warnings = [r for r in caplog.records if "VISIN_SPOOL_MAX_BYTES" in r.getMessage()]
+    assert len(limit_warnings) == 2
+    assert "2 images or checkpoints were not kept" in limit_warnings[-1].getMessage()
+
+
+def test_a_spool_size_that_is_not_a_number_is_refused(offline, monkeypatch):
+    monkeypatch.setenv("VISIN_SPOOL_MAX_BYTES", "5GB")
+    with pytest.raises(ConfigurationError, match="VISIN_SPOOL_MAX_BYTES"):
+        visin.init("x")
+
+
 def test_sync_sends_an_offline_run_in_order(offline, server, session, uploads, monkeypatch):
     with visin.init("compute node run") as run:
         run.log_epoch(1, train={"loss": 1.0})

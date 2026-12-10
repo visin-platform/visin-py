@@ -7,6 +7,7 @@
 
 Send training runs to [Visin](https://github.com/visin-platform/visin): epochs, test results,
 benchmarks, prediction frames and configs. Read them back for analysis.
+The full documentation is at <https://visin-platform.github.io/visin-py/>.
 
 ```sh
 pip install visin
@@ -91,7 +92,7 @@ for run in api.trainings(project="road-seg", status="completed"):
 ## Datasets
 
 Public datasets on Visin need no account or token. They can be listed and downloaded, once, into
-`VISIN_DATA_DIR`:
+`VISIN_DATA_DIR`. With `VISIN_URL` set, the dataset address is found on its own; without, name it:
 
 ```bash
 export VISIN_DATASET_URL=https://dataset-api.visin.eu

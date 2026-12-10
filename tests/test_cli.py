@@ -1,3 +1,4 @@
+import argparse
 import hashlib
 import json
 import os
@@ -8,7 +9,7 @@ from fakes import BASE, FakeStream, ok, refused
 
 import visin
 from visin._internal.config import HOSTED_DATASET_URL, HOSTED_URL, config_path, read_settings
-from visin.cli import main
+from visin.cli import COMMAND_GROUPS, build_parser, main
 from visin.errors import TransportError
 
 
@@ -19,6 +20,26 @@ def run_cli(capsys, *argv):
 
 def test_version(capsys):
     assert run_cli(capsys, "version") == (0, f"visin {visin.__version__}\n")
+
+
+def test_version_flag(capsys):
+    with pytest.raises(SystemExit) as exit_info:
+        main(["--version"])
+    assert exit_info.value.code == 0
+    assert capsys.readouterr().out == f"visin {visin.__version__}\n"
+
+
+def test_no_command_prints_the_help(capsys):
+    assert main([]) == 2
+    assert "commands:" in capsys.readouterr().err
+
+
+def test_every_command_is_listed_under_a_heading_in_the_help():
+    parser = build_parser()
+    commands = next(a for a in parser._actions if isinstance(a, argparse._SubParsersAction))
+    grouped = [name for _, names in COMMAND_GROUPS for name in names]
+    assert sorted(grouped) == sorted(commands.choices)
+    assert "  other" not in parser.format_help()
 
 
 def test_check_without_a_url_fails(capsys):
@@ -130,11 +151,6 @@ def test_runs_lists_recent_runs(server, session, capsys):
     assert code == 0 and "baseline" in out and "2026-09-01 10:00" in out
 
 
-def test_a_command_is_required(capsys):
-    with pytest.raises(SystemExit):
-        main([])
-
-
 def test_check_write_requires_a_project_for_an_unlimited_key(server, session, capsys, monkeypatch):
     monkeypatch.setenv("VISIN_TOKEN", "vsn_live_unlimited")
     session.route("POST", "/trainings", refused(400, "A training needs a project: pass projectId"))
@@ -186,6 +202,26 @@ def test_login_keeps_other_lines_in_the_file(capsys):
 def test_login_without_a_token_outside_a_terminal_says_what_to_pass(capsys):
     code = main(["login"])
     assert code == 1 and "--token" in capsys.readouterr().err
+
+
+def test_login_outside_a_terminal_never_sends_a_token_to_the_hosted_visin_unasked(
+    server, session, capsys, monkeypatch
+):
+    monkeypatch.delenv("VISIN_URL")
+    monkeypatch.delenv("VISIN_TOKEN")
+    code = main(["login", "--token", "vsn_live_abcdefghijklmnop"])
+    assert code == 1 and "--url" in capsys.readouterr().err
+    assert session.calls == []
+    assert not config_path().exists()
+
+
+def test_login_outside_a_terminal_uses_the_address_already_saved(server, capsys, monkeypatch):
+    monkeypatch.delenv("VISIN_URL")
+    monkeypatch.delenv("VISIN_TOKEN")
+    run_cli(capsys, "login", "--url", "https://v.test", "--token", "old", "--no-check")
+    code, out = run_cli(capsys, "login", "--token", "new", "--no-check")
+    assert code == 0, out
+    assert (read_settings().url, read_settings().token) == ("https://v.test", "new")
 
 
 def test_logout_removes_the_saved_file(capsys):
