@@ -10,13 +10,24 @@ one, together with anything written by hand under Unreleased.
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-10
+
+### Breaking changes
+
+- require Python 3.11 or newer
+
+### Added
+
+- require Python 3.11 or newer
+
+[Unreleased]: https://github.com/visin-platform/visin-py/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/visin-platform/visin-py/compare/v0.12.0...v0.13.0
 ## [0.12.0] - 2026-12-10
 
 ### Added
 
 - find the dataset service from VISIN_URL, bound the on-disk spool, and add visin --version
 
-[Unreleased]: https://github.com/visin-platform/visin-py/compare/v0.12.0...HEAD
 [0.12.0]: https://github.com/visin-platform/visin-py/compare/v0.11.0...v0.12.0
 ## [0.11.0] - 2026-11-18
 
