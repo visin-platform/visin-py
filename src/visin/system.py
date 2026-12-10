@@ -134,7 +134,7 @@ def _nvidia_smi() -> list[dict[str, str]]:
     for line in out.strip().splitlines():
         values = [value.strip() for value in line.split(",")]
         if len(values) == len(_SMI_FIELDS):
-            rows.append(dict(zip(_SMI_FIELDS, values)))
+            rows.append(dict(zip(_SMI_FIELDS, values, strict=True)))
     return rows
 
 

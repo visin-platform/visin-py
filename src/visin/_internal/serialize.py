@@ -17,11 +17,11 @@ import dataclasses
 import enum
 import math
 import uuid
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import PurePath
-from typing import Any, Callable
+from typing import Any
 
 
 def to_jsonable(

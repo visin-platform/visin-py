@@ -178,7 +178,7 @@ def _names_a_credential(key: str) -> bool:
     ]
     return any(
         word in _SECRET_WORDS or (word, following) in _SECRET_PAIRS
-        for word, following in zip(words, [*words[1:], ""])
+        for word, following in zip(words, [*words[1:], ""], strict=True)
     )
 
 

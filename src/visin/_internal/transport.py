@@ -20,8 +20,8 @@ import platform
 import random
 import re
 import time
-from collections.abc import Mapping
-from typing import Any, Callable, Tuple, Union
+from collections.abc import Callable, Mapping
+from typing import Any
 
 import requests
 from requests.adapters import HTTPAdapter
@@ -33,7 +33,7 @@ from .serialize import to_jsonable
 
 logger = logging.getLogger("visin")
 
-Timeout = Union[float, Tuple[float, float]]
+Timeout = float | tuple[float, float]
 
 # (connect, read). Connecting is quick or it is not happening; reading allows
 # for a large epoch body and a busy server.

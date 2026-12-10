@@ -2,7 +2,7 @@ import enum
 import math
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 
@@ -66,7 +66,7 @@ def test_common_standard_types():
     class Point:
         x: int
 
-    stamp = datetime(2026, 1, 2, tzinfo=timezone.utc)
+    stamp = datetime(2026, 1, 2, tzinfo=UTC)
     ident = uuid.uuid4()
     assert to_jsonable(
         {

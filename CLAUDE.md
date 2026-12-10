@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - AVOID inline comments in new code. Reasoning a reader needs goes in the docstring of the function or module, or in `docs/architecture.md`. Existing comments stay until the code around them is touched.
 - Don't edit `CHANGELOG.md` release sections or `_version.py` by hand. The Release workflow builds the changelog and picks the version from Conventional Commit messages. Only add a line under `## [Unreleased]` for something a commit subject cannot say.
-- Support Python 3.9. Use `from __future__ import annotations`; never `isinstance(x, int | str)` at runtime.
+- Support Python 3.11 and newer: every Python still supported upstream. Use `from __future__ import annotations`.
 - `requests` is the only runtime dependency. Anything else goes behind an extra in `pyproject.toml`.
 - Ruff runs a wide rule set (see `pyproject.toml`): every public module, class, function and method needs a docstring, `print` is allowed only in the CLI, and a lazy import needs a per-file entry. Fix a finding; widen an ignore only with a reason.
 - Public names are the ones exported from `src/visin/__init__.py`. Anything under `visin._internal` may change freely.

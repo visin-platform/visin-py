@@ -48,8 +48,7 @@ The package's layout, and the reasoning behind its main decisions, are in
   set. Report problems through `_handle`.
 - **New request fields** must exist in Visin's API. The contract test fails on a field the server
   would strip.
-- **Support Python 3.9.** CI tests 3.9 to 3.14. `from __future__ import annotations` makes the
-  newer annotation syntax safe. Runtime expressions such as `isinstance(x, int | str)` are not.
+- **Support Python 3.11 and newer**, the versions Python itself still supports. CI tests 3.11 to 3.15.
 - **No new runtime dependencies** without a strong reason. The package goes into any training image,
   and `requests` is its only dependency. Optional features belong behind an extra.
 - **Test what the change promises**, through the public API where you can, using the fakes in
